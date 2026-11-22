@@ -1,3 +1,5 @@
+#SECURITY_HEADERS içerisinde kontrol edeceğim güvenlik başlıklarını tanımladım.
+
 SECURITY_HEADERS = {
     "content-security-policy": {
         "name": "Content-Security-Policy",
