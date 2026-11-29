@@ -6,6 +6,8 @@ from app.analyzers.cookie_analyzer import analyze_cookies
 from app.analyzers.https_analyzer import analyze_https
 from app.services.scoring import calculate_security_score
 from app.services.url_validator import validate_target_url
+from urllib.parse import urlsplit
+from app.services.secure_fetcher import fetch_external_https
 
 
 BASE_TARGET = "http://127.0.0.1:8001"
@@ -23,7 +25,7 @@ def analyze_response(response: httpx.Response) -> dict:
 
     # HSTS is evaluated exclusively by HTTPS Analyzer.
     # Avoid duplicate findings and score penalties.
-    
+
     header_findings = [
         finding
         for finding in header_findings
@@ -121,14 +123,24 @@ async def scan_website(scenario_id: int | None = None):
 
 async def scan_url(url: str):
     """
-    Scan an explicitly authorized target URL.
+    Scan a validated local or authorized HTTPS target.
     """
 
     validated_url = validate_target_url(url)
 
-    response = await fetch_target(validated_url)
+    parsed = urlsplit(validated_url)
+
+    if (
+        parsed.hostname == "127.0.0.1"
+        and parsed.port == 8001
+    ):
+        response = await fetch_target(validated_url)
+
+    else:
+        response = await fetch_external_https(validated_url)
 
     result = analyze_response(response)
+
     result["scan_type"] = "website"
 
     return result

@@ -28,4 +28,5 @@ def test_dashboard_invalid_url():
     )
 
     assert response.status_code == 200
-    assert "Only HTTP and HTTPS URLs are supported" in response.text
+
+    assert "Only HTTP and HTTPS are supported." in response.text

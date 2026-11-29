@@ -8,6 +8,9 @@ from fastapi.templating import Jinja2Templates
 from app.services.security_scanner import scan_website, scan_url
 from app.services.url_validator import URLValidationError
 
+import asyncio
+import aiohttp
+
 BASE_DIR = Path(__file__).resolve().parent
 
 templates = Jinja2Templates(
@@ -114,10 +117,10 @@ async def analyze_url(
             detail=str(error)
         )
 
-    except httpx.RequestError:
+    except (httpx.RequestError, aiohttp.ClientError, asyncio.TimeoutError):
         raise HTTPException(
             status_code=502,
-            detail="Could not connect to the target website."
+            detail="Could not connect securely to the target website."
         )
 
 @app.get("/dashboard", response_class=HTMLResponse)
@@ -135,8 +138,12 @@ async def website_dashboard(
         except URLValidationError as exc:
             error = str(exc)
 
-        except httpx.RequestError:
-            error = "Could not connect to the target website."
+        except (
+            httpx.RequestError,
+            aiohttp.ClientError,
+            asyncio.TimeoutError
+        ):
+            error = "Could not connect securely to the target website."
 
     return templates.TemplateResponse(
         request=request,

@@ -219,44 +219,45 @@ These results apply only to the predefined evaluation dataset. They do not estab
 
 The evaluation excludes HTTPS/HSTS findings from the local HTTP scenario metrics.
 
-## Security Restrictions
+## Final evaluation (November 29, 2026)
 
-WebGuard is designed for passive configuration analysis.
+The current WebGuard prototype supports **controlled local test URLs** and **explicitly allowlisted external HTTPS domains**. For an authorized external target, configure `WEBGUARD_ALLOWED_HOSTS` before starting the FastAPI server. The external client verifies TLS, checks DNS results for non-global IP addresses, does not follow redirects, and uses timeouts. These protections reduce risk but are **not a guarantee of complete SSRF resistance**; do not expose this prototype as a public URL-scanning service.
 
-In the current release, URL scanning is restricted to the controlled local test application at `127.0.0.1:8001`.
+Example commands:
 
-External URL scanning is disabled because additional network-level protections are required to address SSRF risks, including DNS rebinding and destination IP validation.
+```bash
+# Terminal 1 — local scenarios
+uvicorn test_targets.vulnerable_app:app --reload --port 8001
 
-WebGuard should not be deployed as a publicly accessible URL scanning service in its current form.
+# Terminal 2 — WebGuard API and dashboard
+export WEBGUARD_ALLOWED_HOSTS="example.com"   # authorized target only
+uvicorn app.main:app --reload --port 8000
 
-Only systems owned by the developer or explicitly authorized for testing should be analyzed.
+# Terminal 3 — evaluation and tests
+python -m pytest tests/ -q
+python -m scripts.evaluate_scenarios
+python -m scripts.compare_configurations
+```
 
-## Known Limitations
+Local test URL: `http://127.0.0.1:8001/scenario/2`
+Dashboard: `http://127.0.0.1:8000/dashboard`
+Scenario selector: `http://127.0.0.1:8000/test-scenarios`
+API documentation: `http://127.0.0.1:8000/docs`
 
-- External website scanning is disabled in the current release.
-- CSP analysis covers selected directives and does not fully reproduce browser CSP enforcement.
-- Permissions-Policy analysis is limited.
-- HTTPS/HSTS analysis has been unit-tested, but a complete real-world HTTPS validation environment has not yet been evaluated.
-- Security scores use project-defined weights.
-- The current evaluation dataset contains only 10 controlled configurations.
-- Mozilla Observatory comparison remains future work.
-- A dependency compatibility warning may appear when running tests.
+**Verified test evidence:** 68 passed, 1 Starlette/httpx TestClient deprecation warning (re-run on final commit).
+**Controlled scenario evaluation:** 10/10 exact matches, TP=16, FP=0, FN=0, Precision/Recall/F1=100% **on the predefined dataset only**.
+**Configuration comparison:** Scenario 9 = 11/100 (8 findings); Scenario 10 = 85/100 (1 finding); difference = +74 points. Both run on local HTTP.
+**Live HTTPS test:** `https://example.com`, response 200, WebGuard score 63/100 (C).
+**Mozilla HTTP Observatory comparison:** `example.com` scored 10/100 (F), 7/12 tests passed; both tools found CSP, HSTS, X-Content-Type-Options, and Referrer-Policy missing. The scores are not numerically comparable due to different criteria and weights.
 
-## Future Improvements
+See `docs/FINAL_REPORT.md` and `results/configuration_comparison.json` for evaluation details.
 
-Potential improvements include:
-
-- Secure external URL scanning with network-level SSRF protections.
-- Expanded CSP and Permissions-Policy parsing.
-- Real HTTPS test environments.
-- Comparative evaluation using Mozilla HTTP Observatory.
-- Additional controlled test configurations.
-- Optional configuration analysis of self-hosted AI chat interfaces.
+**Limitations:** Selective header and CSP analysis; no exhaustive policy parser; no HTTP-to-HTTPS redirection or clickjacking assessment; heuristic scoring; limited controlled test dataset. Only perform passive inspections on systems you own or have explicit authorization to test.
 
 ## Author
 
-Ece Karakaş  
-Computer Engineering  
+Ece Karakaş
+Computer Engineering
 TOBB University of Economics and Technology
 
 Course: Introduction to Cybersecurity — BIL 420/520

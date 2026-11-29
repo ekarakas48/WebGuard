@@ -44,15 +44,16 @@ def test_unapproved_domain_blocked(monkeypatch):
         validate_target_url("https://example.com")
 
 
-def test_external_domain_blocked_even_if_allowlisted(monkeypatch):
-
+def test_authorized_https_domain(monkeypatch):
     monkeypatch.setenv(
         "WEBGUARD_ALLOWED_HOSTS",
         "example.com"
     )
 
-    with pytest.raises(URLValidationError):
+    assert (
         validate_target_url("https://example.com")
+        == "https://example.com"
+    )
 
 def test_credentials_blocked(monkeypatch):
     monkeypatch.setenv(
