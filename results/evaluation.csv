@@ -1,0 +1,11 @@
+Scenario,TP,FP,FN,Exact Match,Expected,Detected
+1,1,0,0,True,Content-Security-Policy,Content-Security-Policy
+2,1,0,0,True,unsafe-inline,unsafe-inline
+3,1,0,0,True,unsafe-eval,unsafe-eval
+4,1,0,0,True,Wildcard script source,Wildcard script source
+5,1,0,0,True,X-Content-Type-Options,X-Content-Type-Options
+6,1,0,0,True,Missing Secure,Missing Secure
+7,1,0,0,True,Missing HttpOnly,Missing HttpOnly
+8,2,0,0,True,Missing Secure; SameSite=None without Secure,Missing Secure; SameSite=None without Secure
+9,7,0,0,True,Missing HttpOnly; Missing Secure; Missing base-uri; Referrer-Policy; SameSite=None without Secure; unsafe-eval; unsafe-inline,Missing HttpOnly; Missing Secure; Missing base-uri; Referrer-Policy; SameSite=None without Secure; unsafe-eval; unsafe-inline
+10,0,0,0,True,,

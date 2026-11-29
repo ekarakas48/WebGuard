@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 import httpx
 
 from app.services.security_scanner import scan_website
@@ -7,7 +7,7 @@ from app.services.security_scanner import scan_website
 app = FastAPI(
     title="WebGuard",
     description="Passive Web Security Configuration Analyzer",
-    version="0.1.0"
+    version="0.2.0"
 )
 
 
@@ -16,6 +16,7 @@ def home():
     return {
         "project": "WebGuard",
         "status": "running",
+        "version": "0.2.0",
         "message": "WebGuard Security Analyzer is ready!"
     }
 
@@ -26,10 +27,16 @@ def health_check():
 
 
 @app.get("/analyze")
-async def analyze():
+async def analyze(
+    scenario: int | None = Query(
+        default=None,
+        ge=1,
+        le=10
+    )
+):
 
     try:
-        result = await scan_website()
+        result = await scan_website(scenario)
         return result
 
     except httpx.RequestError:

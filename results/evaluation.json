@@ -1,0 +1,172 @@
+{
+    "total_scenarios": 10,
+    "exact_matches": 10,
+    "true_positives": 16,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "results": [
+        {
+            "scenario": 1,
+            "expected": [
+                "Content-Security-Policy"
+            ],
+            "detected": [
+                "Content-Security-Policy"
+            ],
+            "true_positives": 1,
+            "false_positives": 0,
+            "false_negatives": 0,
+            "unexpected_issues": [],
+            "missed_issues": [],
+            "exact_match": true
+        },
+        {
+            "scenario": 2,
+            "expected": [
+                "unsafe-inline"
+            ],
+            "detected": [
+                "unsafe-inline"
+            ],
+            "true_positives": 1,
+            "false_positives": 0,
+            "false_negatives": 0,
+            "unexpected_issues": [],
+            "missed_issues": [],
+            "exact_match": true
+        },
+        {
+            "scenario": 3,
+            "expected": [
+                "unsafe-eval"
+            ],
+            "detected": [
+                "unsafe-eval"
+            ],
+            "true_positives": 1,
+            "false_positives": 0,
+            "false_negatives": 0,
+            "unexpected_issues": [],
+            "missed_issues": [],
+            "exact_match": true
+        },
+        {
+            "scenario": 4,
+            "expected": [
+                "Wildcard script source"
+            ],
+            "detected": [
+                "Wildcard script source"
+            ],
+            "true_positives": 1,
+            "false_positives": 0,
+            "false_negatives": 0,
+            "unexpected_issues": [],
+            "missed_issues": [],
+            "exact_match": true
+        },
+        {
+            "scenario": 5,
+            "expected": [
+                "X-Content-Type-Options"
+            ],
+            "detected": [
+                "X-Content-Type-Options"
+            ],
+            "true_positives": 1,
+            "false_positives": 0,
+            "false_negatives": 0,
+            "unexpected_issues": [],
+            "missed_issues": [],
+            "exact_match": true
+        },
+        {
+            "scenario": 6,
+            "expected": [
+                "Missing Secure"
+            ],
+            "detected": [
+                "Missing Secure"
+            ],
+            "true_positives": 1,
+            "false_positives": 0,
+            "false_negatives": 0,
+            "unexpected_issues": [],
+            "missed_issues": [],
+            "exact_match": true
+        },
+        {
+            "scenario": 7,
+            "expected": [
+                "Missing HttpOnly"
+            ],
+            "detected": [
+                "Missing HttpOnly"
+            ],
+            "true_positives": 1,
+            "false_positives": 0,
+            "false_negatives": 0,
+            "unexpected_issues": [],
+            "missed_issues": [],
+            "exact_match": true
+        },
+        {
+            "scenario": 8,
+            "expected": [
+                "Missing Secure",
+                "SameSite=None without Secure"
+            ],
+            "detected": [
+                "Missing Secure",
+                "SameSite=None without Secure"
+            ],
+            "true_positives": 2,
+            "false_positives": 0,
+            "false_negatives": 0,
+            "unexpected_issues": [],
+            "missed_issues": [],
+            "exact_match": true
+        },
+        {
+            "scenario": 9,
+            "expected": [
+                "Missing HttpOnly",
+                "Missing Secure",
+                "Missing base-uri",
+                "Referrer-Policy",
+                "SameSite=None without Secure",
+                "unsafe-eval",
+                "unsafe-inline"
+            ],
+            "detected": [
+                "Missing HttpOnly",
+                "Missing Secure",
+                "Missing base-uri",
+                "Referrer-Policy",
+                "SameSite=None without Secure",
+                "unsafe-eval",
+                "unsafe-inline"
+            ],
+            "true_positives": 7,
+            "false_positives": 0,
+            "false_negatives": 0,
+            "unexpected_issues": [],
+            "missed_issues": [],
+            "exact_match": true
+        },
+        {
+            "scenario": 10,
+            "expected": [],
+            "detected": [],
+            "true_positives": 0,
+            "false_positives": 0,
+            "false_negatives": 0,
+            "unexpected_issues": [],
+            "missed_issues": [],
+            "exact_match": true
+        }
+    ]
+}
