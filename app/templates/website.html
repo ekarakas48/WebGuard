@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>WebGuard | Security Analyzer</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <style>
+        body {
+            background: #f4f6fa;
+            font-family: Arial, sans-serif;
+        }
+
+        .navbar {
+            background: #16213e;
+        }
+
+        .main-container {
+            max-width: 1100px;
+            margin: 45px auto;
+        }
+
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .score {
+            font-size: 64px;
+            font-weight: bold;
+            color: #16213e;
+        }
+
+        .finding {
+            border-left: 5px solid #ddd;
+            margin-bottom: 15px;
+        }
+
+        .high { border-left-color: #dc3545; }
+        .medium { border-left-color: #fd7e14; }
+        .low { border-left-color: #ffc107; }
+        .info { border-left-color: #0dcaf0; }
+
+        .section-title {
+            margin-top: 30px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<nav class="navbar navbar-dark">
+    <div class="container">
+
+        <a class="navbar-brand" href="/dashboard">
+            🛡️ WebGuard
+        </a>
+
+        <a href="/test-scenarios" class="btn btn-outline-light">
+            Test Scenarios
+        </a>
+
+    </div>
+</nav>
+
+<div class="container main-container">
+
+    <div class="card p-4">
+
+        <h2>Website Security Analyzer</h2>
+
+        <p class="text-muted">
+            Analyze HTTP security headers, CSP configurations,
+            cookies, and HTTPS settings.
+        </p>
+
+        <form action="/dashboard" method="get">
+
+            <label class="form-label">
+                Website URL
+            </label>
+
+            <input
+                type="url"
+                name="url"
+                class="form-control mb-3"
+                placeholder="https://example.com"
+                value="{{ url }}"
+                required
+            >
+
+            <button type="submit" class="btn btn-primary">
+                Analyze Website
+            </button>
+
+        </form>
+
+        <small class="text-muted mt-3">
+            Only authorized targets are supported.
+            Local test target: http://127.0.0.1:8001
+        </small>
+
+    </div>
+
+    {% if error %}
+
+    <div class="alert alert-danger mt-4">
+        {{ error }}
+    </div>
+
+    {% endif %}
+
+    {% if result %}
+
+    <div class="card p-4 mt-4">
+
+        <h3>Security Analysis Results</h3>
+
+        <p><strong>Target:</strong> {{ result.url }}</p>
+
+        <p><strong>HTTP Status:</strong> {{ result.status_code }}</p>
+
+        <div class="text-center">
+
+            <div class="score">
+                {{ result.security_score.score }}/100
+            </div>
+
+            <h4>
+                Grade: {{ result.security_score.grade }}
+            </h4>
+
+            <p class="text-muted">
+                WebGuard Configuration Score
+            </p>
+
+            <div class="row mt-4">
+
+                {% for severity, count in
+                   result.security_score.severity_counts.items() %}
+
+                <div class="col-md-3 col-6 mb-3">
+
+                    <div class="bg-light p-3 rounded">
+
+                        <strong>{{ severity | upper }}</strong>
+
+                        <h3>{{ count }}</h3>
+
+                    </div>
+
+                </div>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+    {% set categories = [
+        ("HTTP Security Headers", result.header_findings),
+        ("CSP Configuration", result.csp_findings),
+        ("Cookie Security", result.cookie_findings),
+        ("HTTPS / HSTS", result.https_findings)
+    ] %}
+
+    {% for category_name, findings in categories %}
+
+    <h4 class="section-title">
+        {{ category_name }}
+    </h4>
+
+    {% if findings %}
+
+        {% for finding in findings %}
+
+        <div class="card finding p-3
+                    {{ finding.severity | default('info') }}">
+
+            <div class="d-flex justify-content-between">
+
+                <h5>
+                    {{ finding.issue
+                       | default(finding.header
+                       | default('Security Finding')) }}
+                </h5>
+
+                <span class="badge bg-secondary">
+                    {{ finding.severity
+                       | default(finding.status
+                       | default('info')) | upper }}
+                </span>
+
+            </div>
+
+            {% if finding.cookie is defined %}
+                <p><strong>Cookie:</strong> {{ finding.cookie }}</p>
+            {% endif %}
+
+            {% if finding.value is defined %}
+                <p><strong>Value:</strong> {{ finding.value }}</p>
+            {% endif %}
+
+            {% if finding.description is defined %}
+                <p>
+                    <strong>Description:</strong>
+                    {{ finding.description }}
+                </p>
+            {% endif %}
+
+            {% if finding.recommendation is defined %}
+                <p>
+                    <strong>Recommendation:</strong>
+                    {{ finding.recommendation }}
+                </p>
+            {% endif %}
+
+        </div>
+
+        {% endfor %}
+
+    {% else %}
+
+        <div class="alert alert-success">
+            No findings reported by this analyzer.
+        </div>
+
+    {% endif %}
+
+    {% endfor %}
+
+    <div class="alert alert-info mt-4">
+        WebGuard performs selected passive configuration checks.
+        Results do not guarantee that a website is secure.
+        Local HTTP tests are not equivalent to production HTTPS scans.
+    </div>
+
+    {% endif %}
+
+</div>
+
+</body>
+</html>
