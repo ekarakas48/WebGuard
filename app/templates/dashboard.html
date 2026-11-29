@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>WebGuard Security Dashboard</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <style>
+        body {
+            background-color: #f4f6fa;
+            font-family: Arial, sans-serif;
+        }
+
+        .navbar {
+            background-color: #16213e;
+        }
+
+        .main-container {
+            max-width: 1100px;
+            margin: 45px auto;
+        }
+
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .score {
+            font-size: 60px;
+            font-weight: bold;
+            color: #16213e;
+        }
+
+        .finding {
+            border-left: 5px solid #ddd;
+            margin-bottom: 15px;
+        }
+
+        .high {
+            border-left-color: #dc3545;
+        }
+
+        .medium {
+            border-left-color: #fd7e14;
+        }
+
+        .low {
+            border-left-color: #ffc107;
+        }
+
+        .info {
+            border-left-color: #0dcaf0;
+        }
+
+        .section-title {
+            margin-top: 30px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<nav class="navbar navbar-dark">
+    <div class="container">
+        <span class="navbar-brand mb-0 h1">
+            🛡️ WebGuard
+        </span>
+
+        <span class="text-white">
+            Web Security Configuration Analyzer
+        </span>
+    </div>
+</nav>
+
+<div class="container main-container">
+
+    <div class="card p-4">
+
+        <h2>Security Analysis</h2>
+
+        <p class="text-muted">
+            Analyze security configurations using controlled test scenarios.
+        </p>
+
+        <form action="/dashboard" method="get">
+
+            <label class="form-label">
+                Select Test Scenario
+            </label>
+
+            <select
+                name="scenario"
+                class="form-select mb-3"
+                required
+            >
+
+                <option value="">
+                    Choose a scenario
+                </option>
+
+                {% for id, name in scenarios.items() %}
+
+                <option
+                    value="{{ id }}"
+                    {% if selected_scenario == id %}selected{% endif %}
+                >
+                    Scenario {{ id }} - {{ name }}
+                </option>
+
+                {% endfor %}
+
+            </select>
+
+            <button
+                type="submit"
+                class="btn btn-primary"
+            >
+                Analyze Security
+            </button>
+
+        </form>
+
+    </div>
+
+    {% if error %}
+
+    <div class="alert alert-danger mt-4">
+        {{ error }}
+    </div>
+
+    {% endif %}
+
+    {% if result %}
+
+    <div class="card p-4 mt-4">
+
+        <h3>Analysis Results</h3>
+
+        <p>
+            <strong>Target:</strong>
+            {{ result.url }}
+        </p>
+
+        <p>
+            <strong>HTTP Status:</strong>
+            {{ result.status_code }}
+        </p>
+
+        {% if result.security_score is defined %}
+
+        <div class="text-center mt-3">
+
+            <div class="score">
+                {{ result.security_score.score }}/100
+            </div>
+
+            <h4>
+                Grade: {{ result.security_score.grade }}
+            </h4>
+
+            <p class="text-muted">
+                WebGuard configuration score
+            </p>
+
+            <div class="row mt-4">
+
+                {% for severity, count in result.security_score.severity_counts.items() %}
+
+                <div class="col-md-3 col-6 mb-2">
+
+                    <div class="p-3 bg-light rounded">
+
+                        <strong>
+                            {{ severity | upper }}
+                        </strong>
+
+                        <h3>{{ count }}</h3>
+
+                    </div>
+
+                </div>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+        {% endif %}
+
+    </div>
+
+    {% set categories = [
+        ("HTTP Security Headers", result.header_findings),
+        ("CSP Configuration", result.csp_findings),
+        ("Cookie Security", result.cookie_findings),
+        ("HTTPS / HSTS", result.https_findings)
+    ] %}
+
+    {% for category_name, findings in categories %}
+
+    <h4 class="section-title">
+        {{ category_name }}
+    </h4>
+
+    {% if findings %}
+
+        {% for finding in findings %}
+
+        <div class="card finding p-3
+            {{ finding.severity | default('info') }}">
+
+            <div class="d-flex justify-content-between">
+
+                <h5>
+                    {{ finding.issue
+                       | default(finding.header
+                       | default('Security Finding')) }}
+                </h5>
+
+                <span class="badge bg-secondary">
+                    {{ finding.severity
+                       | default(finding.status
+                       | default('info')) | upper }}
+                </span>
+
+            </div>
+
+            {% if finding.cookie is defined %}
+
+            <p>
+                <strong>Cookie:</strong>
+                {{ finding.cookie }}
+            </p>
+
+            {% endif %}
+
+            {% if finding.value is defined %}
+
+            <p>
+                <strong>Value:</strong>
+                {{ finding.value }}
+            </p>
+
+            {% endif %}
+
+            {% if finding.description is defined %}
+
+            <p>
+                <strong>Description:</strong>
+                {{ finding.description }}
+            </p>
+
+            {% endif %}
+
+            {% if finding.recommendation is defined %}
+
+            <p>
+                <strong>Recommendation:</strong>
+                {{ finding.recommendation }}
+            </p>
+
+            {% endif %}
+
+        </div>
+
+        {% endfor %}
+
+    {% else %}
+
+    <div class="alert alert-success">
+        No findings reported by this analyzer.
+    </div>
+
+    {% endif %}
+
+    {% endfor %}
+
+    <div class="alert alert-info mt-4">
+        Results reflect selected configuration checks,
+        not a comprehensive security assessment.
+        Local HTTP test targets are not equivalent
+        to production HTTPS deployments.
+    </div>
+
+    {% endif %}
+
+</div>
+
+</body>
+</html>
