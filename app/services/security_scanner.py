@@ -4,6 +4,7 @@ from app.analyzers.header_analyzer import analyze_headers
 from app.analyzers.csp_analyzer import analyze_csp
 from app.analyzers.cookie_analyzer import analyze_cookies
 from app.analyzers.https_analyzer import analyze_https
+from app.services.scoring import calculate_security_score
 
 
 BASE_TARGET = "http://127.0.0.1:8001"
@@ -58,6 +59,13 @@ async def scan_website(scenario_id: int | None = None):
         headers
     )
 
+    security_score = calculate_security_score(
+        header_findings,
+        csp_findings,
+        cookie_findings,
+        https_findings
+    )
+
     return {
         "url": target_url,
         "scenario_id": scenario_id,
@@ -65,5 +73,6 @@ async def scan_website(scenario_id: int | None = None):
         "header_findings": header_findings,
         "csp_findings": csp_findings,
         "cookie_findings": cookie_findings,
-        "https_findings": https_findings
+        "https_findings": https_findings,
+        "security_score" : security_score
     }
