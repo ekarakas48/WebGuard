@@ -1,38 +1,101 @@
+import pytest
+
 from app.analyzers.csp_analyzer import analyze_csp
 
 
-def test_unsafe_inline():
-
-    csp = "default-src 'self'; script-src 'unsafe-inline'"
-
+@pytest.mark.parametrize(
+    "csp, expected_issue",
+    [
+        (
+            "script-src 'unsafe-inline'",
+            "unsafe-inline"
+        ),
+        (
+            "script-src 'unsafe-eval'",
+            "unsafe-eval"
+        ),
+        (
+            "script-src *",
+            "Wildcard script source"
+        ),
+        (
+            "img-src 'self'",
+            "Missing script restrictions"
+        ),
+        (
+            "script-src 'self'",
+            "Missing object restrictions"
+        ),
+        (
+            "object-src *; default-src 'self'",
+            "Wildcard object source"
+        ),
+        (
+            "default-src 'self'; object-src 'none'",
+            "Missing base-uri"
+        ),
+    ]
+)
+def test_csp_detects_issues(csp, expected_issue):
     findings = analyze_csp(csp)
 
-    assert any(
-        finding["issue"] == "unsafe-inline"
-        for finding in findings
-    )
+    issues = [finding["issue"] for finding in findings]
+
+    assert expected_issue in issues
 
 
-def test_unsafe_eval():
-
-    csp = "script-src 'self' 'unsafe-eval'"
-
-    findings = analyze_csp(csp)
-
-    assert any(
-        finding["issue"] == "unsafe-eval"
-        for finding in findings
-    )
-
-
-def test_secure_csp():
-
+def test_restrictive_csp():
     csp = (
         "default-src 'self'; "
         "script-src 'self'; "
-        "object-src 'none'"
+        "object-src 'none'; "
+        "base-uri 'self'"
     )
 
     findings = analyze_csp(csp)
 
-    assert len(findings) == 0
+    assert findings == []
+
+
+def test_object_src_fallback():
+    csp = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "base-uri 'self'"
+    )
+
+    findings = analyze_csp(csp)
+
+    issues = [finding["issue"] for finding in findings]
+
+    assert "Missing object restrictions" not in issues
+
+
+def test_nonce_with_unsafe_inline():
+    csp = (
+        "default-src 'self'; "
+        "script-src 'nonce-abc123' 'unsafe-inline'; "
+        "object-src 'none'; "
+        "base-uri 'self'"
+    )
+
+    findings = analyze_csp(csp)
+
+    issues = [finding["issue"] for finding in findings]
+
+    assert "unsafe-inline" not in issues
+
+
+def test_duplicate_directives():
+    csp = (
+        "script-src 'self'; "
+        "script-src 'unsafe-inline'; "
+        "object-src 'none'; "
+        "base-uri 'self'"
+    )
+
+    findings = analyze_csp(csp)
+
+    issues = [finding["issue"] for finding in findings]
+
+    assert "unsafe-inline" not in issues
