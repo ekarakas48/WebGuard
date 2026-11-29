@@ -1,0 +1,74 @@
+{
+  "comparison": "Insecure vs Restrictive Configuration",
+  "insecure": {
+    "scenario": 9,
+    "score": 11,
+    "grade": "F",
+    "findings_count": 8,
+    "findings": [
+      {
+        "category": "header_findings",
+        "issue": "Referrer-Policy",
+        "severity": "low",
+        "description": "Controls referrer information shared with other sites."
+      },
+      {
+        "category": "csp_findings",
+        "issue": "unsafe-inline",
+        "severity": "high",
+        "description": "Inline JavaScript may be allowed, weakening protection against XSS."
+      },
+      {
+        "category": "csp_findings",
+        "issue": "unsafe-eval",
+        "severity": "high",
+        "description": "JavaScript evaluation from strings is allowed."
+      },
+      {
+        "category": "csp_findings",
+        "issue": "Missing base-uri",
+        "severity": "low",
+        "description": "The CSP does not restrict the document base URL."
+      },
+      {
+        "category": "cookie_findings",
+        "issue": "Missing Secure",
+        "severity": "high",
+        "description": "The cookie is not restricted to secure HTTPS connections."
+      },
+      {
+        "category": "cookie_findings",
+        "issue": "Missing HttpOnly",
+        "severity": "medium",
+        "description": "The cookie may be accessible through JavaScript."
+      },
+      {
+        "category": "cookie_findings",
+        "issue": "SameSite=None without Secure",
+        "severity": "high",
+        "description": "Cookies with SameSite=None must also use Secure in modern browsers."
+      },
+      {
+        "category": "https_findings",
+        "issue": "HTTPS not enabled",
+        "severity": "high",
+        "description": "The analyzed URL uses HTTP instead of HTTPS."
+      }
+    ]
+  },
+  "restrictive": {
+    "scenario": 10,
+    "score": 85,
+    "grade": "B",
+    "findings_count": 1,
+    "findings": [
+      {
+        "category": "https_findings",
+        "issue": "HTTPS not enabled",
+        "severity": "high",
+        "description": "The analyzed URL uses HTTP instead of HTTPS."
+      }
+    ]
+  },
+  "score_improvement": 74
+}
