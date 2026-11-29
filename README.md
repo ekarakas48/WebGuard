@@ -254,6 +254,58 @@ See `docs/FINAL_REPORT.md` and `results/configuration_comparison.json` for evalu
 
 **Limitations:** Selective header and CSP analysis; no exhaustive policy parser; no HTTP-to-HTTPS redirection or clickjacking assessment; heuristic scoring; limited controlled test dataset. Only perform passive inspections on systems you own or have explicit authorization to test.
 
+## Mozilla HTTP Observatory Comparison
+
+To evaluate WebGuard against an established security assessment
+tool, 10 controlled security configurations were analyzed using
+both WebGuard and Mozilla HTTP Observatory.
+
+The Mozilla HTTP Observatory CLI (v1.7.2) was executed locally
+against the same test endpoints.
+
+### Comparison Results
+
+| Scenario | Security Configuration | Mozilla Score | Mozilla Grade |
+|---|---|---:|---|
+| 1 | Missing CSP | 15/100 | F |
+| 2 | CSP unsafe-inline | 20/100 | F |
+| 3 | CSP unsafe-eval | 30/100 | D |
+| 4 | Wildcard script source | 20/100 | F |
+| 5 | Missing X-Content-Type-Options | 35/100 | D |
+| 6 | Cookie missing Secure | 0/100 | F |
+| 7 | Cookie missing HttpOnly | 10/100 | F |
+| 8 | SameSite=None without Secure | 0/100 | F |
+| 9 | Multiple misconfigurations | 0/100 | F |
+| 10 | Restrictive configuration | 40/100 | D+ |
+
+### Key Findings
+
+- All 10 controlled scenarios were successfully analyzed by Mozilla Observatory.
+- WebGuard detected all 16 expected issues in its predefined evaluation dataset.
+- Both tools identified several corresponding CSP and cookie security issues.
+- Scenario 10 received the highest Mozilla Observatory score.
+- The tools use different security checks and scoring methodologies.
+- Scenario 4 demonstrated a classification difference: WebGuard detected a wildcard script source, while Mozilla reported an unsafe-inline CSP result.
+
+### Limitations
+
+The controlled test application runs over HTTP on localhost.
+Therefore, HTTPS redirection and HSTS checks affect Mozilla's scores.
+
+The 100% precision, recall, and F1-score reported by WebGuard
+apply only to the predefined controlled evaluation dataset.
+
+### Detailed Results
+
+The complete evaluation results are available in:
+
+- `results/evaluation.json`
+- `results/configuration_comparison.json`
+- `results/mozilla_comparison.csv`
+- `results/mozilla/`
+
+See `docs/FINAL_REPORT.md` for the complete technical evaluation.
+
 ## Author
 
 Ece Karakaş
