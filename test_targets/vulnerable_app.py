@@ -26,4 +26,12 @@ def home():
         "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
     )
 
+    response.set_cookie(
+        key="session_id",
+        value="test_session_123",
+        secure=False,
+        httponly=False,
+        samesite="none"
+    )
+
     return response
