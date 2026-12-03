@@ -8,43 +8,69 @@
 
 **University:** TOBB University of Economics and Technology
 
-**Evaluation date:** November 29, 2026
+**Submission:** December 2026
 
-## 1. Abstract
+### Abstract
 
 WebGuard is a Python/FastAPI web application that performs passive checks of selected HTTP response security configurations. Users enter a URL into a web dashboard; the system retrieves the response headers and evaluates selected HTTP security headers, Content Security Policy (CSP) directives, cookie attributes, and HTTPS/HSTS settings. It reports findings with severity labels, descriptions, remediation suggestions, and a project-defined score between 0 and 100. The project includes ten controlled security configurations, automated tests, and comparative evaluations.
 
-## 2. Motivation and objectives
+## 1. Purpose and scope
 
-Missing or incorrectly configured security controls can weaken a web application's defenses. WebGuard was built to illustrate how response-header choices affect security findings, without attempting exploits. The project aims to (1) inspect selected HTTP configurations, (2) explain and prioritize findings, (3) report a reproducible score, and (4) compare deliberately insecure and more restrictive configurations.
+Missing or incorrectly configured security controls can weaken a web application's defenses. WebGuard was built to illustrate how response-header choices affect security findings through passive response inspection. The project aims to (1) inspect selected HTTP configurations, (2) explain and prioritize findings, (3) report a reproducible score, and (4) compare deliberately insecure and more restrictive configurations.
 
-## 3. Architecture and implementation
+The motivating question was whether one tool could illustrate the difference between a missing control, a present control with a permissive value, and a more restrictive configuration. The project also asks how those observations compare with those of a separate assessment tool. The unit of analysis is one HTTP response. This makes each observation traceable to the target URL and the response headers that the scanner received.
+
+## 2. Approach and implementation
 
 The implementation uses **Python**, **FastAPI**, **HTTPX**, **aiohttp**, **Jinja2/Bootstrap**, and **pytest**. The FastAPI application provides a URL-based dashboard, scenario-selection interface, and JSON endpoints. Analysis modules separately examine headers, CSP, cookies, and HTTPS/HSTS. A common scoring service assigns penalties based on finding severity. A controlled local FastAPI application supplies ten reproducible test configurations.
 
-External HTTPS scanning requires explicit host allowlisting using `WEBGUARD_ALLOWED_HOSTS`. The external fetcher uses a custom DNS resolver to reject non-global IP addresses, TLS verification, disabled automatic redirects, disabled environment proxies, and request timeouts. This design reduces, but does not eliminate, SSRF and operational risks. WebGuard should be used locally on authorized targets and is **not validated for public multi-user deployment**.
+External HTTPS scanning requires explicit host allowlisting using `WEBGUARD_ALLOWED_HOSTS`. The external fetcher uses a custom DNS resolver to reject non-global IP addresses, TLS verification, disabled automatic redirects, disabled environment proxies, and request timeouts.
 
-## 4. Detection rules and scoring
+### Request and analysis flow
 
-The examined controls include: Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, cookie `Secure`/`HttpOnly`/`SameSite`, and HTTP versus HTTPS. CSP checks include `unsafe-inline`, `unsafe-eval`, wildcard sources, and selected missing directives or restrictions. Header-value checks are selective, not a complete standards-compliant parser. The current scoring formula starts from 100 points and subtracts **15 (high)**, **8 (medium)**, **3 (low)**, or **1 (info)** per reported finding, clamped to 0–100. The score is an internal comparison aid, not a general security assurance rating.
+| Stage | Responsibility |
+|---|---|
+| Target selection | Validate a submitted URL or select one of the controlled scenarios. |
+| Response retrieval | Retrieve the local response with HTTPX or fetch allowlisted HTTPS with aiohttp. |
+| Analysis | Inspect general headers, CSP directives, individual cookie values, and transport settings. |
+| Reporting | Present findings, remediation guidance, severity counts, score, and grade. |
 
-## 5. Methodology
+URL entry creates a server-side request. The allowlist restricts which external hosts can use the live fetch path, and the resolver checks the returned addresses for global scope. With redirect following disabled, the dashboard describes the first response. Operators can therefore associate each finding with the headers actually retrieved for the submitted URL.
 
-### 5.1 Controlled detection evaluation
+The analyzers share an aggregation step but have separate responsibilities. The scanner filters HSTS out of the generic header results so that the transport analyzer owns the corresponding score deductions. It also keeps individual Set-Cookie values separate, preserving the relationship between each cookie and its attributes.
 
-Ten predefined HTTP response configurations were tested against expected findings. The evaluation script records true positives, false positives, false negatives, and exact scenario matches. The evaluation targets selected expected findings and **excludes local HTTP/HTTPS-HSTS findings** from those detection metrics. This is a controlled, developer-defined test set, not an independent benchmark.
+## 3. Detection rules and scoring
 
-### 5.2 Insecure versus restrictive configuration
+| Control | Examples of WebGuard checks |
+|---|---|
+| Security headers | Missing CSP, X-Content-Type-Options, Referrer-Policy, or Permissions-Policy. Selected header values are also inspected. |
+| CSP directives | Selected uses of unsafe-inline and unsafe-eval, wildcard script sources, and missing script, object, or base URI restrictions. |
+| Cookie attributes | Missing Secure, HttpOnly, or SameSite, and selected invalid attribute combinations. |
+| HTTPS and HSTS | HTTP response URL, missing HSTS on HTTPS, or missing, invalid, disabled, or short max-age. |
 
-The same local test application provides **Scenario 9**, containing multiple deliberately insecure settings, and **Scenario 10**, using more restrictive response-header/cookie settings. WebGuard analyzes each configuration and exports `results/configuration_comparison.json`.
+CSP illustrates why detecting a header's presence is only the first step. WebGuard considers selected directive fallbacks and nonce or hash expressions when inspecting policy values. The W3C CSP specification describes broader browser policy processing [1]. WebGuard's findings reflect the subset implemented by its rules.
 
-### 5.3 Comparison with Mozilla HTTP Observatory
+The transport analyzer considers HSTS for HTTPS responses, consistent with the role of secure transport in RFC 6797 [2]. On local HTTP, it reports the response's scheme. The report label “HTTPS not enabled” describes the URL that was requested. Determining whether another URL on the same host offers HTTPS or redirects requests requires a separate measurement.
 
-Both tools were used to assess `example.com` on November 29, 2026. The comparison focuses on overlapping checks, rather than directly equating their differently constructed security scores. Observatory also evaluates controls outside WebGuard's current scope.
+The scoring service starts from 100 and deducts 15 points per high finding, 8 per medium finding, 3 per low finding, and 1 per informational finding. Headers marked as present contribute no penalty. The minimum score is zero. The A, B, C, and D thresholds are 90, 75, 60, and 40, respectively. Lower scores are graded F.
 
-## 6. Results
+A cookie missing Secure and configured with SameSite=None can incur two penalties because the rules report both conditions. Reading the findings alongside the grade clarifies how related observations contribute to the total.
 
-### 6.1 Controlled detection results
+## 4. Evaluation methodology
+
+### Controlled detection
+
+The local fixture defines ten response configurations. Scenarios 1–7 each target one expected finding, Scenario 8 produces two cookie findings, Scenario 9 combines several configuration issues, and Scenario 10 supplies a restrictive baseline. The evaluation script uses FastAPI's TestClient to obtain each fixture's response and compares a set of detected labels with a predefined expected set. The detection metrics exclude the transport analyzer because the fixtures use local HTTP.
+
+An expected label reported by the analyzer is a true positive. An unexpected label is a false positive, and an omitted expected label is a false negative. An exact match requires equality of the expected and detected sets. Counts are summed across the ten scenarios before calculating precision as TP divided by TP + FP and recall as TP divided by TP + FN. F1 is the harmonic mean of precision and recall.
+
+### Two complementary comparisons
+
+The full scans of Scenarios 9 and 10 include the transport penalty. Both scenarios come from the same fixture application and share the same HTTP setup, so their score difference can be traced to the selected changes in response headers and cookies.
+
+The saved Mozilla HTTP Observatory CLI run evaluates the same ten endpoints with a distinct set of rules [3]. Its detailed results allow comparison of overlapping findings, and its scores show the relative ordering of the two composite scenarios. A separate, dated HTTPS observation exercises WebGuard's external request path.
+
+## 5. Controlled results
 
 | Metric | Observed result |
 |---|---:|
@@ -57,9 +83,9 @@ Both tools were used to assess `example.com` on November 29, 2026. The compariso
 | Recall | 100% |
 | F1 score | 100% |
 
-These figures describe **only the predefined scenario evaluation** and should not be extrapolated to arbitrary websites.
+The counts apply to the predefined fixtures. Scenario 8 contributes two true positives, Scenario 9 contributes seven, and Scenario 10 has an empty finding set within the measured scope.
 
-### 6.2 Configuration comparison
+### Configuration comparison
 
 | Metric | Scenario 9 (insecure) | Scenario 10 (restrictive) |
 |---|---:|---:|
@@ -69,31 +95,15 @@ These figures describe **only the predefined scenario evaluation** and should no
 | Medium | 1 | 0 |
 | Low | 2 | 0 |
 
-**Score change: +74 points.** Both scenarios run over local HTTP, so both receive the shared **HTTPS not enabled** finding. The result illustrates WebGuard's response to configuration changes; it is not a measurement of real attack likelihood.
+**Score change: +74 points.** Both scenarios receive the same **HTTPS not enabled** finding for local HTTP.
 
-### 6.3 Real HTTPS response analysis
+Scenario 9 loses 89 points across five high, one medium, and two low findings. Scenario 10 loses 15 points for its HTTP response URL. The 74-point increase is the sum of the deductions removed by the selected configuration changes. It isolates the response of the scoring rules while the fixture's transport stays constant.
 
-WebGuard successfully requested and analyzed `https://example.com` using an allowlisted HTTPS fetch. The observed response was HTTP 200 with a **WebGuard score of 63/100 (C)**. The observed findings were missing **Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, Permissions-Policy,** and **Strict-Transport-Security**.
+The complete label sets are available in results/evaluation.json and results/evaluation.csv. The severity and score details are available in results/configuration_comparison.json.
 
-### 6.4 External-tool comparison
+## 6. Mozilla HTTP Observatory comparison
 
-In the captured Mozilla HTTP Observatory assessment of `example.com`, the reported score was **10/100 (F)**, with **7 of 12 tests passed**. WebGuard and Observatory agreed on the absence of these four overlapping headers: **CSP, HSTS, X-Content-Type-Options, and Referrer-Policy**. Both observed no cookies for the evaluated response.
-
-Observatory additionally reported problems with HTTP-to-HTTPS redirection and clickjacking protections (`X-Frame-Options` or equivalent CSP `frame-ancestors` restrictions), which WebGuard does not currently assess. The numerical scores **are not directly comparable** because evaluation scope and weighting differ. Agreement on four checks for one site should not be presented as proof of overall accuracy.
-
-### 6.5 Automated tests
-
-The latest shared test run before final documentation reported **68 passed, 1 warning**. The warning was a Starlette/httpx TestClient deprecation warning; it did not fail the tests. Run the complete suite again on the final Git commit and update this section if the outcome changes.
-
-### 6.6 Controlled Scenario Comparison with Mozilla HTTP Observatory
-
-To evaluate WebGuard's detection capabilities against an established security assessment tool, all ten controlled security configurations were analyzed using Mozilla HTTP Observatory CLI (v1.7.2).
-
-Both WebGuard and Mozilla Observatory were executed against the same locally hosted HTTP test application at `127.0.0.1:8001`.
-
-All ten Mozilla Observatory scans completed successfully.
-
-#### Comparison Results
+The project recorded ten local scans using Mozilla HTTP Observatory CLI v1.7.2. The score and grade for each scenario come from the saved local comparison results.
 
 | Scenario | Security Configuration | Mozilla Score | Mozilla Grade |
 |---|---|---:|---|
@@ -108,101 +118,43 @@ All ten Mozilla Observatory scans completed successfully.
 | 9 | Multiple security misconfigurations | 0/100 | F |
 | 10 | Restrictive security configuration | 40/100 | D+ |
 
-#### Detection Comparison
+The tools reported corresponding issues for missing CSP, unsafe-inline, unsafe-eval, missing X-Content-Type-Options, and cookies missing Secure or HttpOnly. In Scenario 4, WebGuard reported a wildcard script source, and Observatory returned the category csp-implemented-with-unsafe-inline. The example shows why a comparison needs the underlying policy and labels as well as the final grades.
 
-WebGuard detected all 16 expected security findings in the predefined controlled evaluation dataset.
+Observatory ranked Scenario 10 above Scenario 9, as WebGuard did. Observatory also reported failures for redirection, HSTS, and framing protection in Scenario 10. Local HTTP and the different coverage of the two tools help explain the difference in grades. The raw Observatory records are available in results/mozilla and the comparison summary in results/mozilla_comparison.csv.
 
-Mozilla Observatory independently identified several corresponding security configuration problems, including:
+## 7. External HTTPS observation and limitations
 
-\- Missing Content-Security-Policy in Scenario 1.
+### Recorded external observation
 
-\- CSP unsafe-inline in Scenario 2.
+The project notes from November 29, 2026 record HTTP 200 and 63/100 (C) for WebGuard's analysis of https://example.com. WebGuard reported missing CSP, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, and HSTS. The notes record 10/100 (F) and seven of twelve checks passed in Observatory. The two tools agreed on the absence of CSP, HSTS, X-Content-Type-Options, and Referrer-Policy. The notes also record that the evaluated response contained no cookies.
 
-\- CSP unsafe-eval in Scenario 3.
+The repository contains the raw records for the local scenarios. The raw external responses and Observatory output are unavailable there, so the HTTPS result is presented as a dated observation from the project notes.
 
-\- Missing X-Content-Type-Options in Scenario 5.
+### Limits of the evidence
 
-\- Cookies without the Secure attribute in Scenario 6.
+The fixtures were designed alongside the detection rules. This makes them suitable for regression checks and gives limited evidence for responses from other applications. Different routes or sessions may use different headers and cookies. The selective CSP, Referrer-Policy, and Permissions-Policy checks can also miss or misinterpret policy edge cases.
 
-\- Cookies without the HttpOnly attribute in Scenario 7.
+The score describes the rules triggered by a response. Application behavior, deployment security, and attack likelihood require additional evidence. WebGuard's request restrictions are designed for authorized use in the project setting. A public deployment would require a separate assessment of network controls and deployment assumptions.
 
-The results also revealed differences between the two tools.
+## 8. Lessons learned and conclusion
 
-For example, WebGuard identified a wildcard script source in Scenario 4, while Mozilla Observatory classified its CSP result as `csp-implemented-with-unsafe-inline`.
+### Separate individual observations from combined effects
 
-This difference demonstrates that the tools do not always classify CSP configurations in the same way.
+A focused scenario makes it easier to attribute a finding to one response change. Scenario 8 showed that separate rules can flag related cookie conditions, and Scenario 9 showed how those observations accumulate in the score. Scenario 10 supplied a baseline for the measured checks. A broader evaluation would benefit from independently written expected outcomes and additional cases with legitimate policy variations.
 
-#### Insecure vs. Restrictive Configuration
+### Keep findings visible alongside the grade
 
-An important result was observed when comparing Scenario 9 and Scenario 10.
+The HTTP penalty explains why the restrictive fixture scored 85 even though its measured header, CSP, and cookie finding set was empty. The Observatory comparison showed that broader coverage can produce a lower grade for the same response. A report is easier to interpret when it shows the affected control, severity, and reason for the finding next to the score.
 
-| Metric | Scenario 9 | Scenario 10 |
-|---|---:|---:|
-| WebGuard Score | 11/100 | 85/100 |
-| Mozilla Observatory Score | 0/100 | 40/100 |
-| WebGuard Grade | F | B |
-| Mozilla Grade | F | D+ |
-| WebGuard Findings | 8 | 1 |
+### Preserve evidence at the level needed for comparison
 
-Both tools assigned a higher security score to Scenario 10 than Scenario 9.
+Different labels can describe related observations, as the wildcard CSP case illustrated. The raw fixture results make it possible to investigate those differences in context. The historical HTTPS check also demonstrates the value of preserving the response, date, and tool output together. Keeping those records makes a later comparison more informative when a site or tool has changed.
 
-WebGuard reported a 74-point improvement, while Mozilla Observatory reported a 40-point improvement.
+### Conclusion
 
-These results indicate that both tools distinguish between the deliberately insecure and more restrictive configurations.
+WebGuard met the project's objective of presenting selected HTTP configuration findings with remediation guidance. The ten-fixture evaluation verified the expected detection behavior on that dataset. The paired configuration comparison demonstrated the response of the scoring rules to specific improvements, and the Observatory results identified where the tools agreed and where their scope or classification differed. These results provide a baseline for evaluating the analyzer against a wider and independently designed collection of responses.
 
-However, the numerical score differences should not be directly compared because the tools use different scoring methodologies.
-
-#### Evaluation Limitations
-
-The controlled test application operates over local HTTP rather than HTTPS.
-
-Consequently, Mozilla Observatory reports failures related to HTTPS redirection and HSTS even for otherwise restrictive configurations.
-
-Mozilla Observatory also evaluates security mechanisms that WebGuard does not currently assess, including clickjacking protections.
-
-The controlled scenarios were designed alongside WebGuard's detection rules. Therefore, the 100% precision, recall, and F1-score results represent performance on this predefined evaluation dataset rather than general detection accuracy.
-
-#### Summary
-
-The comparison demonstrates that WebGuard can detect selected HTTP security misconfigurations consistently with several corresponding Mozilla Observatory findings.
-
-The experiment also highlights differences in CSP classification, scoring methodology, and overall assessment coverage.
-
-Overall, the ten-scenario comparison provides measurable evidence supporting WebGuard's core functionality and identifies areas for potential future improvement.
-
-## 7. Limitations and ethical considerations
-
-\- All external targets must be explicitly authorized and allowlisted. Do not use WebGuard to scan systems without permission.
-
-\- Response-header analysis alone does not establish that a website is secure.
-
-\- The custom DNS resolver and URL validator reduce SSRF exposure but have not been subjected to a complete adversarial assessment or a production network egress policy.
-
-\- Redirects are not followed; a redirect response cannot be treated as a scan of its destination.
-
-\- Current CSP, Referrer-Policy, and Permissions-Policy checks are selective and can miss or misinterpret valid edge cases.
-
-\- The scoring method is heuristic and differs from Mozilla Observatory's.
-
-\- The controlled test dataset is small and designed alongside the analyzer; independent test sets would provide stronger evidence.
-
-\- HTTP-to-HTTPS redirection, clickjacking controls, CORS, and several cross-origin security policies are currently outside project scope.
-
-## 8. Conclusion
-
-WebGuard successfully implements the central objectives defined in the project proposal. The application performs passive security configuration analysis, identifies selected HTTP security issues, provides explanations and remediation recommendations, and presents results through a web dashboard.
-
-The project was evaluated using ten controlled security configurations. WebGuard detected all 16 expected findings, achieving 100% precision, recall, and F1-score within the predefined evaluation dataset.
-
-The insecure and restrictive configurations were also compared. WebGuard reported a 74-point improvement between Scenario 9 and Scenario 10.
-
-Additionally, all ten configurations were independently analyzed using Mozilla HTTP Observatory CLI. The comparison demonstrated agreement on several security findings while revealing differences in CSP classification, scoring methodology, and assessment coverage.
-
-These results address the instructor's recommendations to evaluate CSP contents, construct multiple controlled configurations, measure detection performance, and compare results with an established security assessment tool.
-
-WebGuard remains an educational prototype with selective detection capabilities and is not intended to replace comprehensive web security assessment tools.
-
-## 9. Reproducibility
+## 9. Reproducibility and references
 
 From the repository root, activate the virtual environment and install pinned project dependencies. Run the local target and WebGuard in separate terminals:
 
@@ -222,21 +174,18 @@ python -m scripts.evaluate_scenarios
 python -m scripts.compare_configurations
 ```
 
-### Mozilla Observatory CLI reproduction
+### Saved Observatory records
 
-Requires **Node.js 24 or newer** and the local test application running on port 8001.
+Run `python -m scripts.compare_mozilla` to regenerate the CSV summary from the ten JSON files in `results/mozilla/`. The records were collected with Mozilla HTTP Observatory CLI v1.7.2 against the local scenarios.
 
-```bash
-nvm use 24
-mkdir -p results/mozilla
+### Automated test evidence
 
-for i in {1..10}; do
-    npx --yes @mdn/mdn-http-observatory \
-        "127.0.0.1:8001/scenario/$i" \
-        > "results/mozilla/scenario_${i}.json"
-done
+The project notes record 68 passing tests and one Starlette TestClient deprecation warning. During final report verification, 55 tests passed in a run that omitted the dashboard and scenario TestClient modules because the full run stalled at the first dashboard test. Direct analysis of the ten fixture responses reproduced the detection results and both configuration scores.
 
-python -m scripts.compare_mozilla
-```
+### References
 
-The external HTTPS test additionally requires setting `WEBGUARD_ALLOWED_HOSTS` to a host the operator is authorized to inspect and restarting WebGuard in that environment.
+[1] W3C Web Application Security Working Group. *Content Security Policy Level 3*, Working Draft. <https://www.w3.org/TR/CSP3/>
+
+[2] J. Hodges, C. Jackson, and A. Barth. *HTTP Strict Transport Security (HSTS)*, RFC 6797, November 2012. <https://www.rfc-editor.org/rfc/rfc6797>
+
+[3] MDN. *HTTP Observatory*, implementation and CLI documentation. <https://github.com/mdn/mdn-http-observatory>
